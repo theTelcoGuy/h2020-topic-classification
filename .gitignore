@@ -14,8 +14,12 @@ data/*.xlsx
 
 # Archivos privados
 .env
+.AGENTS.md
 
 # Modelos
 *.pt
 *.pth
 *.safetensors
+
+# Documentación privada
+docs/
