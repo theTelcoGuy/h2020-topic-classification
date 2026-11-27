@@ -1,0 +1,21 @@
+# Entorno virtual
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Datos originales
+data/*.xlsx
+
+# Archivos privados
+.env
+
+# Modelos
+*.pt
+*.pth
+*.safetensors
