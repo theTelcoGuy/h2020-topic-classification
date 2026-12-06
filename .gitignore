@@ -9,8 +9,18 @@ __pycache__/
 # Jupyter
 .ipynb_checkpoints/
 
-# Datos originales
-data/*.xlsx
+# Datos originales y procesados
+projects.xlsx
+data/processed/
+
+# Python y Jupyter
+.ipynb_checkpoints/
+__pycache__/
+.venv/
+.env
+
+# Datos procesados que reproducen el corpus
+/data/processed/
 
 # Archivos privados
 .env
@@ -23,3 +33,4 @@ data/*.xlsx
 
 # Documentación privada
 docs/
+.Cuaderno_Repaso_Examen_TD.ipynb
