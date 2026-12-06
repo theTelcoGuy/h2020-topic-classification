@@ -1,36 +1,55 @@
-# Entorno virtual
+# Entornos y cachés de Python
 .venv/
 venv/
-
-# Python
 __pycache__/
 *.pyc
 
-# Jupyter
+# Jupyter y configuraciones locales
 .ipynb_checkpoints/
+.jupyter/
+.ipython/
+.vscode/
+.idea/
+*.code-workspace
 
 # Datos originales y procesados
 projects.xlsx
-data/processed/
-
-# Python y Jupyter
-.ipynb_checkpoints/
-__pycache__/
-.venv/
-.env
-
-# Datos procesados que reproducen el corpus
+SciVocCodes.xlsx
 /data/processed/
 
-# Archivos privados
+# Configuración e instrucciones privadas
 .env
+.env.*
+AGENTS.md
 .AGENTS.md
+.agents/
+.codex/
+.aws/
+
+# Material académico local
+/docs/
+/Cuaderno_Repaso_Examen_TD.ipynb
+
+# Archivos temporales y copias locales
+*.tmp
+*.bak
+*.swp
+*.log
+*~
+~$*
+.DS_Store
+Thumbs.db
+* - [Cc]opia*.ipynb
+* - [Cc]opy*.ipynb
+* ([Cc]opia*).ipynb
+* ([Cc]opy*).ipynb
+* ([0-9]*).ipynb
+* [Cc]opia.ipynb
+* [Cc]opy.ipynb
+*_[Cc]opia.ipynb
+*_[Bb]ackup.ipynb
 
 # Modelos
 *.pt
 *.pth
 *.safetensors
-
-# Documentación privada
-docs/
-.Cuaderno_Repaso_Examen_TD.ipynb
