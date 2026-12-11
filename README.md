@@ -4,8 +4,6 @@ El proyecto estudia la clasificación de proyectos de investigación de Horizont
 
 Se comparan tres representaciones del texto (TF-IDF, Word2Vec y embeddings contextuales de BERT) y cuatro familias de modelos: regresión logística, SVM lineal, una red neuronal en PyTorch y BERT con fine-tuning. Después se analiza dónde y por qué fallan. Este README es el informe del proyecto. Las cifras y figuras proceden de los cuadernos de `notebooks/`, y las tablas completas están en `results/`.
 
-> **Estado de los experimentos con GPU.** Los cuadernos [05](notebooks/05_Embeddings_Contextuales_Colab.ipynb) (BERT congelado) y [08](notebooks/08_FineTuning_Colab.ipynb) (fine-tuning) necesitan una GPU y se ejecutan en Google Colab. Mientras sus salidas no se copien al repositorio, los cuadernos 06, 07 y 09 omiten esas filas y lo indican. Las tablas de este informe recogen los experimentos ya ejecutados: TF-IDF y Word2Vec.
-
 ## Reproducción
 
 Con un entorno virtual activo, instala las dependencias de `requirements.txt` y abre los cuadernos con ese intérprete de Python. Coloca los extractos `projects.xlsx` y `SciVocCodes.xlsx` en `data/`. Los cuadernos se pueden ejecutar desde la raíz del repositorio o desde `notebooks/`, y comparten las utilidades de [`src/comun.py`](src/comun.py): rutas, carga de datos, partición, métricas y bootstrap.
@@ -82,11 +80,11 @@ La mediana pasa de 276 palabras a 163 lemas por resumen.
 
 | Representación | Decisiones | Dimensión |
 |---|---|---|
-| **TF-IDF** | `min_df=5` y `max_df=0,5`, que elimina las palabras vacías del dominio; tf sublineal; normalización ℓ2. Los unigramas más bigramas mejoran el F1 macro de validación de 0,324 a 0,366 frente a solo unigramas, con un clasificador lineal fijo, así que se eligen | 111.239 (0,15 % no nulos) |
+| **TF-IDF** | `min_df=5` y `max_df=0,5`, que elimina las palabras vacías del dominio; tf sublineal; normalización ℓ2. Los unigramas más bigramas mejoran el F1 macro de validación en 4,4 puntos frente a solo unigramas, con un clasificador lineal fijo, así que se eligen | 111.253 (0,15 % no nulos) |
 | **Word2Vec** | Entrenado con este corpus (solo entrenamiento) porque el vocabulario es muy técnico. Skip-gram de 300 dimensiones, ventana 8, `min_count=5` y 10 épocas. Cada documento es la media de los vectores de sus lemas. Las palabras fuera de vocabulario se ignoran (2,6 % de los tokens en entrenamiento, 3,5 % en validación y prueba). Los documentos sin palabras conocidas reciben el vector nulo (1 caso) | 300 |
-| **BERT congelado** | `bert-base-uncased` sobre el texto original. Media de la última capa ponderada por la máscara de atención (no `[CLS]`, que sin fine-tuning no resume bien el documento). Los resúmenes de más de 510 tokens se dividen en ventanas de 510 con un solapamiento de 64 y se promedian | 768 |
+| **BERT congelado** | `bert-base-uncased` sobre el texto original. Media de la última capa ponderada por la máscara de atención (no `[CLS]`, que sin fine-tuning no resume bien el documento). Los resúmenes de más de 510 tokens se dividen en ventanas de 510 con un solapamiento de 64 y se promedian. Medido con el tokenizador real, la mediana es de 364 tokens y solo 28 de 31.982 resúmenes superan los 510 ([`results/longitud_tokens_bert.csv`](results/longitud_tokens_bert.csv)) | 768 |
 
-Los vecinos de Word2Vec confirman que capta la semántica del dominio. Por ejemplo, *photovoltaic* → *solar*, *multijunction*, *opv*, y *manuscript* → *codex*, *scribe*, *genizah*.
+Los vecinos de Word2Vec confirman que capta la semántica del dominio. Por ejemplo, *photovoltaic* → *solar*, *multijunction*, *opv*, y *manuscript* → *testament*, *antiquarian*, *sermon*, *genizah*.
 
 ![Proyección de las representaciones](figures/04_proyeccion_representaciones.png)
 
@@ -94,18 +92,22 @@ Los vecinos de Word2Vec confirman que capta la semántica del dominio. Por ejemp
 
 | Modelo | Hiperparámetros explorados (validación) | Elegidos en nivel 2 |
 |---|---|---|
-| Regresión logística multinomial ([06](notebooks/06_Modelos_ScikitLearn.ipynb)) | `C` ∈ {0,1, 1, 10, 100} × `class_weight` ∈ {ninguno, balanced} | TF-IDF: C=1, balanced · W2V: C=0,1, ninguno |
-| SVM lineal ([06](notebooks/06_Modelos_ScikitLearn.ipynb)) | `C` ∈ {0,01, 0,1, 1} × `class_weight` | TF-IDF: C=0,1, balanced · W2V: C=0,1, ninguno |
-| MLP en PyTorch ([07](notebooks/07_Red_Neuronal_PyTorch.ipynb)) | *dropout* ∈ {0,2, 0,5} × ponderación de la pérdida; época por parada temprana (paciencia 5) | TF-IDF: 0,5, balanceada, época 4 · W2V: 0,2, ninguna, época 5 |
-| Fine-tuning de BERT ([08](notebooks/08_FineTuning_Colab.ipynb)) | lr 2·10⁻⁵, 4 épocas, lote 16, 512 tokens; época por F1 macro en validación | pendiente de Colab |
+| Regresión logística multinomial ([06](notebooks/06_Modelos_ScikitLearn.ipynb)) | `C` ∈ {0,1, 1, 10, 100} × `class_weight` ∈ {ninguno, balanced} | TF-IDF: C=1, balanced · W2V: C=0,1, ninguno · BERT: C=0,1, balanced |
+| SVM lineal ([06](notebooks/06_Modelos_ScikitLearn.ipynb)) | `C` ∈ {0,01, 0,1, 1} × `class_weight` | TF-IDF: C=0,1, balanced · W2V: C=0,1, ninguno · BERT: C=0,01, balanced |
+| MLP en PyTorch ([07](notebooks/07_Red_Neuronal_PyTorch.ipynb)) | *dropout* ∈ {0,2, 0,5} × ponderación de la pérdida; época por parada temprana (paciencia 5) | TF-IDF: 0,5, balanceada, época 4 · W2V: 0,5, ninguna, época 13 · BERT: 0,5, balanceada, época 20 |
+| Fine-tuning de BERT ([08](notebooks/08_FineTuning_Colab.ipynb)) | lr 2·10⁻⁵ con calentamiento del 10 %, lote 16, 512 tokens, pérdida sin ponderar; época (de 1 a 4) por F1 macro en validación | Nivel 2: época 4 (F1 macro val 0,401) · Nivel 1: época 3 (0,687) |
 
-El MLP tiene una capa oculta de 512 unidades (Linear → ReLU → Dropout → Linear) y se entrena con AdamW. Con TF-IDF, la primera capa se implementa con `nn.EmbeddingBag` ponderado por los valores TF-IDF y `SparseAdam`, que es equivalente a una capa lineal sobre la matriz dispersa. Así solo se actualizan los pesos de los términos presentes en cada lote, y cada época tarda unos 8 s en CPU frente a más de un minuto con la capa densa.
+El MLP tiene una capa oculta de 512 unidades (Linear → ReLU → Dropout → Linear) y se entrena con AdamW. Con TF-IDF, la primera capa se implementa con `nn.EmbeddingBag` ponderado por los valores TF-IDF y `SparseAdam`, que es equivalente a una capa lineal sobre la matriz dispersa. Así solo se actualizan los pesos de los términos presentes en cada lote, y cada época tarda segundos en CPU frente a más de un minuto con la capa densa.
+
+El fine-tuning parte del mismo `bert-base-uncased` que la representación congelada y añade una capa lineal de clasificación sobre `[CLS]`. A diferencia del cuaderno 05, aquí se actualizan todos los pesos del Transformer con las etiquetas. Se ejecutó en una GPU T4 de Google Colab. No se buscaron hiperparámetros por el coste de cada entrenamiento (unos 30 minutos por nivel): se usan los valores estándar de BERT y solo se elige la época en validación. El historial de entrenamiento está en [`results/finetuning_historial.csv`](results/finetuning_historial.csv).
 
 ![Curvas de validación](figures/06_curvas_validacion.png)
 
 ![Curvas de aprendizaje del MLP](figures/07_curvas_aprendizaje.png)
 
-Las curvas de aprendizaje muestran un sobreajuste rápido. La pérdida de validación toca su mínimo hacia la época 4–5 y después sube, mientras la de entrenamiento sigue bajando. Con TF-IDF, la red tiene 57 millones de parámetros para 22.000 ejemplos.
+Las curvas de aprendizaje muestran un sobreajuste rápido con TF-IDF: la pérdida de validación toca su mínimo hacia la época 4 y después sube, mientras la de entrenamiento sigue bajando. La red tiene 57 millones de parámetros para 22.000 ejemplos. Con las representaciones densas (Word2Vec y BERT congelado), mucho más pequeñas, la parada llega más tarde.
+
+En el fine-tuning de nivel 2, el F1 macro de validación sigue subiendo en la última época (0,272 → 0,357 → 0,376 → 0,401), así que con más épocas probablemente mejoraría algo. En nivel 1 alcanza su máximo en la época 3.
 
 ## 6. Resultados
 
@@ -113,52 +115,68 @@ Las curvas de aprendizaje muestran un sobreajuste rápido. La pérdida de valida
 
 | Modelo | F1 macro val | Exactitud test | **F1 macro test** | IC 95 % F1 macro | F1 ponderado test |
 |---|---:|---:|---:|:---:|---:|
-| **SVM lineal · TF-IDF** | **0,396** | 0,509 | **0,398** | [0,377, 0,415] | 0,518 |
-| MLP · TF-IDF | 0,392 | **0,531** | 0,380 | [0,359, 0,400] | **0,530** |
-| Reg. logística · TF-IDF | 0,388 | 0,486 | 0,373 | [0,355, 0,393] | 0,493 |
-| MLP · Word2Vec | 0,325 | 0,481 | 0,314 | [0,296, 0,334] | 0,473 |
-| SVM lineal · Word2Vec | 0,305 | 0,481 | 0,302 | [0,285, 0,319] | 0,470 |
-| Reg. logística · Word2Vec | 0,304 | 0,462 | 0,295 | [0,277, 0,315] | 0,453 |
+| **Fine-tuning BERT** | **0,401** | **0,595** | 0,388 | [0,371, 0,411] | **0,586** |
+| SVM lineal · TF-IDF | 0,396 | 0,508 | **0,397** | [0,377, 0,415] | 0,517 |
+| Reg. logística · TF-IDF | 0,388 | 0,487 | 0,374 | [0,357, 0,395] | 0,494 |
+| MLP · TF-IDF | 0,376 | 0,525 | 0,379 | [0,353, 0,400] | 0,523 |
+| MLP · Word2Vec | 0,333 | 0,484 | 0,309 | [0,292, 0,329] | 0,474 |
+| SVM lineal · Word2Vec | 0,314 | 0,477 | 0,300 | [0,283, 0,316] | 0,467 |
+| MLP · BERT congelado | 0,311 | 0,407 | 0,298 | [0,280, 0,314] | 0,419 |
+| Reg. logística · Word2Vec | 0,305 | 0,457 | 0,288 | [0,271, 0,309] | 0,447 |
+| SVM lineal · BERT congelado | 0,291 | 0,401 | 0,284 | [0,269, 0,303] | 0,423 |
+| Reg. logística · BERT congelado | 0,289 | 0,393 | 0,276 | [0,260, 0,291] | 0,408 |
 | Baseline mayoritaria | 0,005 | 0,108 | 0,005 | — | 0,021 |
-| BERT congelado (3 algoritmos) | pendiente | | | | |
-| Fine-tuning BERT | pendiente | | | | |
 
 ![Comparación de modelos](figures/09_comparacion_modelos_nivel2.png)
 
-**¿Qué diferencia es significativa?** Con unos 4.800 proyectos de prueba, el semiancho del intervalo del 95 % es de unos **±1,4 puntos de exactitud** y **±1,9 puntos de F1 macro**. Como todos los modelos se evalúan sobre los mismos proyectos, las comparaciones se hacen con un *bootstrap* emparejado: una diferencia es significativa si el intervalo de la diferencia no contiene el cero.
+La mejor configuración global por F1 macro en validación es el **fine-tuning de BERT** (0,401 frente a 0,396 de la SVM lineal sobre TF-IDF). La diferencia en validación es de medio punto, muy por debajo del ruido, así que en la práctica las dos están empatadas.
 
-| SVM lineal · TF-IDF frente a… | Δ F1 macro [IC 95 %] | Δ exactitud [IC 95 %] |
+**¿Qué diferencia es significativa?** Con unos 4.800 proyectos de prueba, el semiancho del intervalo del 95 % es de unos **±1,4 puntos de exactitud** y **±1,8 puntos de F1 macro**. Como todos los modelos se evalúan sobre los mismos proyectos, las comparaciones se hacen con un *bootstrap* emparejado: una diferencia es significativa si el intervalo de la diferencia no contiene el cero.
+
+| Fine-tuning BERT frente a… | Δ F1 macro [IC 95 %] | Δ exactitud [IC 95 %] |
 |---|:---:|:---:|
-| MLP · TF-IDF | +1,7 [−0,4, +3,7] · **no significativa** | −2,2 [−3,2, −1,2] · significativa |
-| Reg. logística · TF-IDF | +2,1 [+0,3, +3,9] · significativa | +2,3 [+1,5, +3,1] · significativa |
-| MLP · Word2Vec | +8,1 [+5,9, +10,4] · significativa | +2,9 [+1,6, +4,1] · significativa |
-| SVM lineal · Word2Vec | +9,5 [+7,4, +11,7] · significativa | +2,8 [+1,6, +4,1] · significativa |
+| SVM lineal · TF-IDF | −0,6 [−2,9, +1,9] · **no significativa** | +8,6 [+7,2, +10,1] · significativa |
+| Reg. logística · TF-IDF | +1,4 [−0,5, +3,5] · **no significativa** | +10,7 [+9,3, +12,2] · significativa |
+| MLP · TF-IDF | +1,3 [−1,1, +3,9] · **no significativa** | +7,0 [+5,5, +8,4] · significativa |
+| MLP · Word2Vec | +8,0 [+6,1, +9,9] · significativa | +11,1 [+9,6, +12,5] · significativa |
+| MLP · BERT congelado | +9,3 [+7,2, +11,7] · significativa | +18,7 [+17,2, +20,3] · significativa |
+| SVM lineal · BERT congelado | +10,5 [+8,5, +12,5] · significativa | +19,4 [+17,9, +21,1] · significativa |
+
+La tabla completa está en [`results/bootstrap_emparejado_nivel2.csv`](results/bootstrap_emparejado_nivel2.csv).
 
 Interpretación:
 
-- **La representación importa más que el algoritmo.** Con el mismo algoritmo, TF-IDF supera a Word2Vec en 6,5–10 puntos de F1 macro. Con la misma representación, los algoritmos difieren en 2,5 puntos o menos. Al promediar 160 lemas, Word2Vec diluye los términos muy específicos que separan las clases pequeñas, y un clasificador más flexible no recupera esa información. El MLP sobre Word2Vec mejora en 1–2 puntos a los lineales, pero se queda lejos de TF-IDF.
-- **La SVM lineal y el MLP sobre TF-IDF son equivalentes en F1 macro.** El MLP acierta más proyectos de las clases grandes (+2,2 puntos de exactitud, significativa), mientras que la SVM reparte mejor el acierto entre clases. Con 111.000 dimensiones dispersas, las clases son casi separables linealmente y la capa oculta no aporta nada medible.
+- **El fine-tuning acierta muchos más proyectos, pero no reparte mejor el acierto entre clases.** Supera a los modelos de TF-IDF en 7–11 puntos de exactitud, de forma significativa, pero su F1 macro es estadísticamente igual. La pérdida del fine-tuning no se ponderó por clases, mientras que la SVM y la regresión logística elegidas usan `class_weight="balanced"`. El modelo ajustado mejora sobre todo en las clases grandes y abandona las pequeñas: tiene F1 0 en 8 clases, frente a 4 de la SVM (sección 6.3).
+- **BERT congelado es la peor representación**, por debajo incluso de Word2Vec, con los tres algoritmos (8–11 puntos menos de F1 macro que TF-IDF con el mismo algoritmo). Usado como extractor de características sin ajustar, la media de los estados ocultos de un modelo generalista no separa bien 39 áreas científicas finas: los embeddings congelados de BERT son anisótropos (apuntan en direcciones muy parecidas, como comprueba el cuaderno 05) y la media no conserva los términos técnicos raros que distinguen las clases pequeñas. La diferencia entre BERT congelado y Word2Vec está, según el algoritmo, en el límite del ruido (1–2 puntos).
+- **El mismo modelo pasa de ser la peor opción a la mejor cuando se ajusta.** De BERT congelado al fine-tuning, el F1 macro sube 9–11 puntos y la exactitud casi 20. Lo que aporta el Transformer no está en sus embeddings tal cual, sino en adaptarlos a la tarea.
+- **Entre modelos sobre TF-IDF, el algoritmo importa poco.** SVM, regresión logística y MLP quedan a 2,5 puntos o menos de F1 macro. Con 111.000 dimensiones dispersas, las clases son casi separables linealmente y la capa oculta del MLP no aporta nada medible.
 
 ### 6.2. Nivel 1 (6 clases): ¿cambia el ranking?
 
 | Modelo | F1 macro nivel 2 | F1 macro nivel 1 (directo) | F1 macro nivel 1 (deducido del nivel 2) |
 |---|---:|---:|---:|
-| SVM lineal · TF-IDF | 0,398 | **0,643** | 0,636 |
-| MLP · TF-IDF | 0,380 | 0,637 | 0,648 |
-| Reg. logística · TF-IDF | 0,373 | 0,636 | 0,626 |
-| MLP · Word2Vec | 0,314 | 0,607 | 0,596 |
-| Reg. logística · Word2Vec | 0,295 | 0,586 | 0,578 |
-| SVM lineal · Word2Vec | 0,302 | 0,581 | 0,588 |
+| Fine-tuning BERT | 0,388 | **0,676** | 0,661 |
+| SVM lineal · TF-IDF | 0,397 | 0,643 | 0,635 |
+| MLP · TF-IDF | 0,379 | 0,633 | 0,645 |
+| Reg. logística · TF-IDF | 0,374 | 0,628 | 0,626 |
+| MLP · Word2Vec | 0,309 | 0,596 | 0,597 |
+| SVM lineal · Word2Vec | 0,300 | 0,582 | 0,576 |
+| Reg. logística · Word2Vec | 0,288 | 0,579 | 0,574 |
+| MLP · BERT congelado | 0,298 | 0,583 | 0,562 |
+| SVM lineal · BERT congelado | 0,284 | 0,577 | 0,538 |
+| Reg. logística · BERT congelado | 0,276 | 0,579 | 0,550 |
 
 ![Granularidad](figures/09_granularidad.png)
 
-**El ranking de las representaciones no cambia: TF-IDF > Word2Vec con los tres algoritmos y en los dos niveles.** La distancia entre ellas se reduce de 6,5–10 puntos a 3–6. Con solo seis clases muy distintas, el vocabulario general que conserva el promedio de Word2Vec basta para buena parte de las decisiones. La raíz deducida de la predicción de nivel 2 es tan buena como la de un modelo entrenado directamente en nivel 1, con diferencias de ±1,2 puntos en ambos sentidos. Por tanto, entrenar con 39 clases no añade errores entre raíces.
+- **El ranking de las tres representaciones congeladas no cambia: TF-IDF > Word2Vec ≥ BERT congelado en los dos niveles.** La distancia entre TF-IDF y las representaciones densas se reduce de 7–11 puntos a 4–7. Con seis clases muy distintas, el vocabulario general que conservan los promedios de Word2Vec y BERT basta para buena parte de las decisiones. En nivel 1, Word2Vec y BERT congelado quedan prácticamente empatados (0,577–0,596).
+- **El fine-tuning sí cambia de posición.** En nivel 2 empata con la SVM sobre TF-IDF en F1 macro; en nivel 1 la supera con claridad: +3,3 puntos de F1 macro con un intervalo emparejado de [+1,3, +5,3] y +3,4 de exactitud. Con seis clases grandes, la falta de ponderación ya no le penaliza, porque no hay clases diminutas que abandonar.
+- **La raíz deducida de la predicción de nivel 2 es casi tan buena como la de un modelo entrenado en nivel 1** para TF-IDF y Word2Vec (±1,2 puntos). Para BERT congelado y el fine-tuning es algo peor (1,5–4 puntos), así que en esos casos entrenar directamente con seis clases ayuda.
 
 ### 6.3. Desglose por clase
 
 ![F1 por clase](figures/09_f1_por_clase.png)
 
-El F1 de cada clase está muy correlacionado con su tamaño (Spearman 0,82). Tres clases con menos de 25 proyectos de entrenamiento tienen F1 0: *other medical sciences*, *environmental biotechnology* y *agricultural biotechnology*. *other medical sciences* tiene un solo proyecto de prueba, así que su F1 solo puede valer 0 o 1 y por sí sola desplaza el F1 macro 2,6 puntos (1/39). Las mejores clases (*clinical medicine*, *physical sciences*, *medical biotechnology*) superan 0,6. La tabla completa está en [`results/informe_por_clase_mejor.csv`](results/informe_por_clase_mejor.csv).
+La figura y la tabla [`results/informe_por_clase_mejor.csv`](results/informe_por_clase_mejor.csv) corresponden a la mejor configuración por validación, el fine-tuning. El F1 de cada clase está muy correlacionado con su tamaño (Spearman 0,92). **Ocho clases tienen F1 0**, todas con menos de 100 proyectos de entrenamiento: *other medical sciences* (7), *veterinary sciences* (16), *environmental biotechnology* (21), *agricultural biotechnology* (23), *media and communications* (29), *other humanities* (44), *industrial biotechnology* (67) y *chemical engineering* (91). La SVM lineal sobre TF-IDF, con ponderación de clases, solo tiene 4 clases a F1 0. Esa diferencia en las clases pequeñas compensa la ventaja del fine-tuning en las grandes y explica el empate en F1 macro. *other medical sciences* tiene un único proyecto de prueba, así que su F1 solo puede valer 0 o 1 y por sí sola mueve el F1 macro 2,6 puntos (1/39). Las mejores clases del fine-tuning (*biological sciences*, *clinical medicine*, *mathematics*, *physical sciences*) rondan 0,66–0,69.
 
 ### 6.4. ¿Dónde fallan los modelos?
 
@@ -172,16 +190,22 @@ Cada error se clasifica en tres tipos:
 
 | Modelo | % errores | Etiqueta alternativa | Hermana | No relacionada | Exactitud relajada |
 |---|---:|---:|---:|---:|---:|
-| SVM lineal · TF-IDF | 49,1 | **52,0 %** | 15,8 % | 32,2 % | **0,76** |
-| MLP · TF-IDF | 46,9 | 53,2 % | 15,9 % | 30,9 % | 0,78 |
-| Reg. logística · TF-IDF | 51,4 | 51,1 % | 16,8 % | 32,1 % | 0,75 |
-| MLP · Word2Vec | 51,9 | 48,7 % | 16,5 % | 34,8 % | 0,73 |
+| Fine-tuning BERT | **40,5** | **53,3 %** | 13,5 % | 33,2 % | **0,81** |
+| MLP · TF-IDF | 47,5 | 52,9 % | 16,2 % | 30,9 % | 0,78 |
+| SVM lineal · TF-IDF | 49,2 | 51,9 % | 15,8 % | 32,2 % | 0,76 |
+| Reg. logística · TF-IDF | 51,3 | 51,2 % | 16,8 % | 32,0 % | 0,75 |
+| MLP · Word2Vec | 51,6 | 48,7 % | 17,7 % | 33,6 % | 0,74 |
+| SVM lineal · Word2Vec | 52,3 | 48,2 % | 15,9 % | 35,9 % | 0,73 |
+| Reg. logística · Word2Vec | 54,3 | 45,4 % | 18,2 % | 36,4 % | 0,70 |
+| MLP · BERT congelado | 59,3 | 40,8 % | 19,7 % | 39,5 % | 0,65 |
+| SVM lineal · BERT congelado | 59,9 | 36,3 % | 18,4 % | 45,3 % | 0,62 |
+| Reg. logística · BERT congelado | 60,7 | 35,1 % | 21,4 % | 43,5 % | 0,61 |
 
 ![Tipos de error](figures/09_tipos_error.png)
 
-- **La mitad de los errores no son errores de contenido.** El 52 % de los errores del mejor modelo predicen una categoría que el proyecto sí tiene, aunque no sea la primera. Si se acepta cualquiera de las categorías del proyecto, la **exactitud relajada** sube de 0,51 a 0,76. Este es el techo de la sección 3 del enunciado medido sobre nuestros datos. Una parte grande del desacuerdo con la etiqueta procede de la regla «primer término», no del modelo.
-- **Los modelos con mejor representación cometen más errores «razonables».** La fracción de etiquetas alternativas sube del 46–49 % con Word2Vec al 51–53 % con TF-IDF, y la de errores no relacionados baja.
-- **Los errores restantes no son aleatorios.** Entre los errores que no son una etiqueta alternativa, el 33 % caen en una hermana, frente al 21,5 % que se esperaría por azar dada la frecuencia de las clases. Las confusiones más frecuentes unen áreas vecinas aunque pertenezcan a raíces distintas de la taxonomía: *biological sciences* → *basic medicine* (44 proyectos), *computer and information sciences* (ciencias naturales) → *electrical engineering* (ingeniería), *chemical sciences* → *environmental engineering*. La frontera entre raíces de EuroSciVoc no coincide con la frontera del vocabulario, y eso explica que una parte de los errores «no relacionados» sean, en la práctica, confusiones entre disciplinas cercanas.
+- **La mitad de los errores no son errores de contenido.** El 53 % de los errores del fine-tuning y el 52 % de los de la SVM sobre TF-IDF predicen una categoría que el proyecto sí tiene, aunque no sea la primera. Si se acepta cualquiera de las categorías del proyecto, la **exactitud relajada** sube de 0,60 a 0,81 con el fine-tuning y de 0,51 a 0,76 con la SVM. Este es el techo de la sección 3 del enunciado medido sobre nuestros datos: una parte grande del desacuerdo con la etiqueta procede de la regla «primer término», no del modelo.
+- **Cuanto mejor es la representación, más «razonables» son los errores.** La fracción de etiquetas alternativas pasa del 35–41 % con BERT congelado al 45–49 % con Word2Vec, al 51–53 % con TF-IDF y al 53 % con el fine-tuning. La de errores no relacionados baja en el mismo orden.
+- **Los errores restantes no son aleatorios.** Entre los errores que no son una etiqueta alternativa, el 29 % del fine-tuning y el 33 % de la SVM caen en una hermana, frente al 21,5 % que se esperaría por azar dada la frecuencia de las clases. Las confusiones más frecuentes del fine-tuning unen áreas vecinas, a veces de raíces distintas: *biological sciences* → *basic medicine* (39 proyectos), *clinical medicine* → *basic medicine* (28), *computer and information sciences* (ciencias naturales) → *electrical engineering* (ingeniería, 27) y su inversa (22). La frontera entre raíces de EuroSciVoc no coincide con la frontera del vocabulario, y eso explica que una parte de los errores «no relacionados» sean, en la práctica, confusiones entre disciplinas cercanas.
 
 ## 7. Extensión: ¿qué aporta el texto?
 
@@ -208,18 +232,21 @@ Como aportación propia, se añade una variante que incluye el **esquema de fina
 
 ## 8. Conclusiones
 
-1. El mejor modelo medido es una **SVM lineal sobre TF-IDF** con unigramas y bigramas y ponderación de clases. Obtiene un F1 macro de **0,398** (IC 95 % 0,377–0,415) y una exactitud de 0,509 en nivel 2. En nivel 1 alcanza 0,643 y 0,696.
-2. **La representación determina el rendimiento más que el algoritmo**: TF-IDF supera a Word2Vec medio en todos los casos de forma significativa. Entre algoritmos sobre TF-IDF, las diferencias son del orden del ruido de la partición de prueba. El ranking de representaciones se mantiene al pasar de 39 a 6 clases.
-3. **El rendimiento absoluto está limitado por la definición de la etiqueta.** Dos tercios de los proyectos pertenecen a varias áreas, y la mitad de los errores consisten en predecir otra de ellas. La exactitud relajada de 0,76 indica que el modelo identifica una de las áreas reales del proyecto en tres de cada cuatro casos.
-4. **Los metadatos administrativos aportan poco** y no mejoran al modelo de texto.
+1. **Dos modelos empatan en F1 macro de nivel 2: el fine-tuning de BERT (0,388, IC 95 % 0,371–0,411) y una SVM lineal sobre TF-IDF** con unigramas, bigramas y ponderación de clases (0,397, IC 0,377–0,415). La diferencia, −0,6 puntos, no es significativa. El fine-tuning sí acierta muchos más proyectos (exactitud 0,595 frente a 0,508) y es claramente el mejor en nivel 1 (F1 macro 0,676 frente a 0,643). Por coste, la SVM se entrena en segundos en CPU; el fine-tuning necesita una GPU y media hora por nivel.
+2. **Entre las representaciones congeladas, TF-IDF gana con claridad** y el ranking TF-IDF > Word2Vec ≥ BERT congelado se mantiene en los dos niveles. Con la representación fija, el algoritmo importa poco: las diferencias entre modelos sobre TF-IDF están dentro del ruido de la partición de prueba.
+3. **Un Transformer aporta cuando se ajusta a la tarea, no como extractor de características.** BERT congelado es la peor representación; el mismo modelo con fine-tuning gana 9–11 puntos de F1 macro y casi 20 de exactitud.
+4. **El fine-tuning sin ponderar por clases sacrifica las clases pequeñas.** Tiene F1 0 en 8 de las 39 clases frente a 4 de la SVM, y eso anula su ventaja en F1 macro.
+5. **El rendimiento absoluto está limitado por la definición de la etiqueta.** Dos tercios de los proyectos pertenecen a varias áreas, y la mitad de los errores consisten en predecir otra de ellas. La exactitud relajada de 0,81 del fine-tuning indica que acierta una de las áreas reales del proyecto en cuatro de cada cinco casos.
+6. **Los metadatos administrativos aportan poco** y no mejoran al modelo de texto.
 
 ### Limitaciones
 
-- **Embeddings contextuales y fine-tuning pendientes de ejecución en GPU.** Los cuadernos 05 y 08 están preparados para Colab y el resto del pipeline los incorpora automáticamente. Hasta que se ejecuten, la comparación con los Transformers no está en este informe. Cuando se ejecuten, habrá que comprobar con el mismo bootstrap emparejado si su ventaja sobre TF-IDF supera el umbral de unos ±1,9 puntos.
-- **Una sola partición.** Los hiperparámetros se eligen con una única partición de validación y no con validación cruzada, por el coste de los modelos neuronales. Las diferencias entre configuraciones de menos de 1–2 puntos en validación no son fiables.
+- **Fine-tuning sin búsqueda de hiperparámetros ni ponderación de clases.** Por coste de GPU se usaron los valores estándar de BERT. En nivel 2 el F1 macro de validación seguía subiendo en la última época (0,401 en la época 4), así que más épocas, una pérdida ponderada o un ajuste del umbral por clase probablemente mejorarían su F1 macro. No se ha comprobado.
+- **BERT congelado con una sola configuración.** Se usa `bert-base-uncased` con la media de la última capa. Otras capas, otra agregación o un modelo de dominio científico (SciBERT) podrían dar una representación congelada mejor.
+- **Una sola partición.** Los hiperparámetros se eligen con una única partición de validación y no con validación cruzada, por el coste de los modelos neuronales. Las diferencias entre configuraciones de menos de 1–2 puntos en validación no son fiables. La elección del fine-tuning como mejor configuración global se apoya en medio punto de F1 macro en validación, dentro de ese margen.
 - **Clases muy pequeñas.** Con 1–5 proyectos de prueba, el F1 de las clases pequeñas es muy ruidoso y pesa 1/39 en el F1 macro.
 - **Etiquetas generadas en parte a partir del mismo texto.** Según el enunciado, los términos EuroSciVoc se sugirieron automáticamente desde las descripciones. Los resúmenes con plantilla de los instrumentos pyme son un ejemplo de señal que procede de la forma del texto y no de su contenido científico.
-- **Reproducibilidad de Word2Vec.** Con dos hilos de entrenamiento no es determinista bit a bit, aunque se fije la semilla. Las diferencias entre ejecuciones son pequeñas.
+- **Reproducibilidad.** Word2Vec con dos hilos no es determinista bit a bit aunque se fije la semilla: al regenerar las representaciones para incorporar BERT, las cifras de Word2Vec variaron en torno a un punto respecto a una ejecución anterior. El fine-tuning en GPU tampoco es determinista bit a bit. Las conclusiones no dependen de esas variaciones.
 
 ## Reconocimiento de autoría
 
